@@ -295,6 +295,7 @@ function RegistrarPago({ sims, clienteInicial }: { sims: PrepagoSim[]; clienteIn
   const [valor, setValor] = useState("");
   const [nota, setNota] = useState("");
   const [listaIcc, setListaIcc] = useState("");
+  const [archivos, setArchivos] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [resultado, setResultado] = useState<{ pagoId: string; numero: string; tipo: string; diferencia: number; sinCubrir: number } | null>(null);
   const [archivosMsg, setArchivosMsg] = useState<string | null>(null);
@@ -327,6 +328,17 @@ function RegistrarPago({ sims, clienteInicial }: { sims: PrepagoSim[]; clienteIn
       if ("error" in r && r.error) { setError(traducirError(r.error)); return; }
       if ("ok" in r && r.ok) {
         setResultado({ pagoId: r.pagoId, numero: r.numeroComprobante, tipo: r.cuadre.tipo, diferencia: r.cuadre.diferencia, sinCubrir: r.simsSinCubrir });
+        // El soporte que ya venía adjunto se sube de una vez al comprobante recién creado.
+        if (archivos.length > 0) {
+          setArchivosMsg("Subiendo el soporte…");
+          const fd = new FormData();
+          archivos.forEach((f) => fd.append("files", f));
+          const up = await subirComprobantePago(r.pagoId, fd);
+          setArchivosMsg(up.error ? `El pago quedó registrado, pero el soporte no se pudo subir: ${traducirError(up.error)}` : `Se adjuntaron ${up.archivos?.length ?? 0} archivo(s) al comprobante.`);
+        } else {
+          setArchivosMsg(null);
+        }
+        setArchivos([]);
         setElegidas(new Set());
         setValor("");
         setNota("");
@@ -401,6 +413,10 @@ function RegistrarPago({ sims, clienteInicial }: { sims: PrepagoSim[]; clienteIn
         <label className="text-xs flex flex-col gap-1 mb-3">Nota (opcional)
           <input className={inputCls} style={{ borderColor: "var(--border)" }} value={nota} onChange={(e) => setNota(e.target.value)} />
         </label>
+        <label className="text-xs flex flex-col gap-1 mb-3">Comprobante del pago (imagen o PDF)
+          <input type="file" multiple accept="image/*,application/pdf" className="text-xs" onChange={(e) => setArchivos(Array.from(e.target.files ?? []))} />
+          {archivos.length > 0 && <span style={{ color: "var(--text-secondary)" }}>{archivos.length} archivo(s): {archivos.map((f) => f.name).join(", ")}</span>}
+        </label>
 
         <div className="rounded-lg p-3 mb-3 text-sm" style={{ background: "var(--bg)" }}>
           <div className="flex justify-between"><span>SIM elegidas</span><b>{elegidas.size}</b></div>
@@ -424,7 +440,7 @@ function RegistrarPago({ sims, clienteInicial }: { sims: PrepagoSim[]; clienteIn
             <p className="font-medium">Comprobante {resultado.numero}</p>
             <p>{resultado.tipo === "Completo" ? "Pago completo." : resultado.tipo === "Falta" ? `Faltaron ${formatMoneda(resultado.diferencia)}.` : `Sobraron ${formatMoneda(resultado.diferencia)} (quedan como saldo a favor del cliente).`}</p>
             {resultado.sinCubrir > 0 && <p>{resultado.sinCubrir} SIM quedaron sin cubrir.</p>}
-            <label className="block mt-2 text-xs">Adjuntar el soporte del cliente (imagen o PDF)
+            <label className="block mt-2 text-xs">¿Falta algún soporte? Adjúntalo aquí (imagen o PDF)
               <input type="file" multiple accept="image/*,application/pdf" className="block mt-1" onChange={subir} />
             </label>
             {archivosMsg && <p className="mt-1 text-xs">{archivosMsg}</p>}
@@ -448,6 +464,7 @@ function Renovar({ sims, clienteInicial, umbral }: { sims: PrepagoSim[]; cliente
   const [fechaPago, setFechaPago] = useState(hoyColombia());
   const [valorRecibido, setValorRecibido] = useState("");
   const [nota, setNota] = useState("");
+  const [archivos, setArchivos] = useState<File[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [pend, start] = useTransition();
 
@@ -497,6 +514,13 @@ function Renovar({ sims, clienteInicial, umbral }: { sims: PrepagoSim[]; cliente
         const pg = r.pago;
         if (pg && pg.cuadre) partes.push(`Pago ${pg.numeroComprobante}: ${pg.cuadre.tipo === "Completo" ? "completo" : pg.cuadre.tipo === "Falta" ? `faltaron ${formatMoneda(pg.cuadre.diferencia)}` : `sobraron ${formatMoneda(pg.cuadre.diferencia)}`}.`);
         if (r.errorPago) partes.push(`La renovación quedó, pero el pago no se registró: ${traducirError(r.errorPago)}`);
+        if (pg && archivos.length > 0) {
+          const fd = new FormData();
+          archivos.forEach((f) => fd.append("files", f));
+          const up = await subirComprobantePago(pg.pagoId, fd);
+          partes.push(up.error ? `El soporte no se pudo subir: ${traducirError(up.error)}` : "Soporte adjuntado al comprobante.");
+        }
+        setArchivos([]);
         setMsg(partes.join(" "));
         setTexto("");
         setValorRecibido("");
@@ -555,6 +579,9 @@ function Renovar({ sims, clienteInicial, umbral }: { sims: PrepagoSim[]; cliente
             </label>
             <label className="text-xs flex flex-col gap-1 mb-2">Nota (opcional)
               <input className={inputCls} style={{ borderColor: "var(--border)" }} value={nota} onChange={(e) => setNota(e.target.value)} />
+            </label>
+            <label className="text-xs flex flex-col gap-1 mb-2">Comprobante del pago (imagen o PDF)
+              <input type="file" multiple accept="image/*,application/pdf" className="text-xs" onChange={(e) => setArchivos(Array.from(e.target.files ?? []))} />
             </label>
             <div className="flex justify-between"><span>Esperado</span><b>{formatMoneda(esperado)}</b></div>
             <div className="flex justify-between"><span>Recibido</span><b>{formatMoneda(recibido)}</b></div>
