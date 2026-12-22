@@ -53,6 +53,8 @@ export default function NuevaEntregaForm({
   const [precioCliente, setPrecioCliente] = useState("");
   const [fechaEntrega, setFechaEntrega] = useState(() => hoyColombia());
   const [ciudad, setCiudad] = useState("");
+  const [observacionGeneral, setObservacionGeneral] = useState("");
+  const [esAntigua, setEsAntigua] = useState(false);
   const [comercialId, setComercialId] = useState("");
   const [brokerId, setBrokerId] = useState("");
 
@@ -89,7 +91,17 @@ export default function NuevaEntregaForm({
         ciudad,
         comercial_id: comercialId,
         broker_id: brokerId,
-        sims: sims.map((s) => ({ ...s, fecha_activacion: s.fecha_activacion || fechaEntrega })),
+        sims: sims.map((s) => ({
+          ...s,
+          // SIM que el cliente ya tenía y hoy renueva: entra como Activa desde la fecha indicada.
+          estado_entrega: esAntigua ? "Activa" : s.estado_entrega,
+          fecha_activacion: s.fecha_activacion || fechaEntrega,
+          observaciones: [
+            observacionGeneral.trim(),
+            esAntigua ? `SIM antigua del cliente, registrada al renovar el ${fechaEntrega}.` : "",
+            s.observaciones.trim(),
+          ].filter(Boolean).join(" · "),
+        })),
       });
       if (result?.error) {
         setError(traducirError(result.error));
@@ -190,6 +202,30 @@ export default function NuevaEntregaForm({
               placeholder="Ej: Bogotá"
             />
           </Field>
+
+          <div className="col-span-2 rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <input type="checkbox" className="mt-1" checked={esAntigua} onChange={(e) => setEsAntigua(e.target.checked)} />
+              <span>
+                <strong>Es una SIM que el cliente ya tenía y hoy renueva</strong>
+                <span className="block text-xs" style={{ color: "var(--text-secondary)" }}>
+                  Se registra como Activa y el año empieza a contar desde la fecha de entrega (la fecha de la renovación). Después registra el pago en Prepago → Registrar pago.
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <div className="col-span-2">
+            <Field label="Observaciones de la entrega (opcional)">
+              <textarea
+                value={observacionGeneral}
+                onChange={(e) => setObservacionGeneral(e.target.value)}
+                className="input"
+                rows={2}
+                placeholder="Se agrega a todas las SIM de esta entrega"
+              />
+            </Field>
+          </div>
 
           <Field label="Comercial que entrega" required>
             <select required value={comercialId} onChange={(e) => setComercialId(e.target.value)} className="input">
