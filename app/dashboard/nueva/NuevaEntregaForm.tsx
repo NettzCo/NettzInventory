@@ -52,6 +52,7 @@ export default function NuevaEntregaForm({
   const [pagoMomento, setPagoMomento] = useState("Anticipado");
   const [precioCliente, setPrecioCliente] = useState("");
   const [fechaEntrega, setFechaEntrega] = useState(() => hoyColombia());
+  const [ciudad, setCiudad] = useState("");
   const [comercialId, setComercialId] = useState("");
   const [brokerId, setBrokerId] = useState("");
 
@@ -85,6 +86,7 @@ export default function NuevaEntregaForm({
         pago_momento: pagoMomento,
         precio_cliente: precioCliente,
         fecha_entrega: fechaEntrega,
+        ciudad,
         comercial_id: comercialId,
         broker_id: brokerId,
         sims: sims.map((s) => ({ ...s, fecha_activacion: s.fecha_activacion || fechaEntrega })),
@@ -177,6 +179,15 @@ export default function NuevaEntregaForm({
               value={fechaEntrega}
               onChange={(e) => setFechaEntrega(e.target.value)}
               className="input"
+            />
+          </Field>
+
+          <Field label="Ciudad de entrega">
+            <input
+              value={ciudad}
+              onChange={(e) => setCiudad(e.target.value)}
+              className="input"
+              placeholder="Ej: Bogotá"
             />
           </Field>
 

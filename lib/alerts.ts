@@ -63,7 +63,8 @@ export function calcularAlertas(
     if (filtros.proveedor && sim.proveedor !== filtros.proveedor) continue;
     if (!sim.fecha_entrega) continue; // sin fecha de entrega no hay plazo que calcular
 
-    const fechaActivacion = new Date(`${sim.fecha_entrega}T00:00:00`);
+    const baseISO = sim.fecha_activacion ?? sim.fecha_entrega;
+    const fechaActivacion = new Date(`${baseISO}T00:00:00`);
     const meses = sim.duracion_meses ?? 12; // SIM antiguas sin este dato: se asume 12 meses
     const fechaAniversario = addMonths(fechaActivacion, meses);
     const diasRestantes = differenceInCalendarDays(fechaAniversario, hoy);
@@ -78,7 +79,7 @@ export function calcularAlertas(
     if (diasRestantes <= umbralDias) {
       alertas.push({
         sim,
-        fechaActivacion: sim.fecha_entrega,
+        fechaActivacion: baseISO,
         fechaAniversario: fechaISODesdeDate(fechaAniversario),
         diasRestantes,
         vista: vistas.has(llaveAlerta(sim.id, fechaAniversario)),
@@ -94,7 +95,7 @@ export function calcularAlertas(
  * ACTUALMENTE activas y cuya alerta todavía no fue marcada como vista.
  */
 export function contarAlertasActivas(
-  sims: Pick<SimCurrentView, "id" | "tipo_plan" | "estado_actual" | "fecha_entrega" | "duracion_meses">[],
+  sims: (Pick<SimCurrentView, "id" | "tipo_plan" | "estado_actual" | "fecha_entrega" | "duracion_meses"> & { fecha_activacion?: string | null })[],
   vistas: Set<string> = new Set(),
   umbralDias: number = DIAS_ALERTA_DEFAULT
 ): number {
@@ -105,7 +106,7 @@ export function contarAlertasActivas(
     if (sim.estado_actual !== "Activa") continue;
     if (!sim.fecha_entrega) continue;
     const meses = sim.duracion_meses ?? 12;
-    const fechaAniversario = addMonths(new Date(`${sim.fecha_entrega}T00:00:00`), meses);
+    const fechaAniversario = addMonths(new Date(`${sim.fecha_activacion ?? sim.fecha_entrega}T00:00:00`), meses);
     const diasRestantes = differenceInCalendarDays(fechaAniversario, hoy);
     if (diasRestantes <= umbralDias && !vistas.has(llaveAlerta(sim.id, fechaAniversario))) count++;
   }

@@ -63,11 +63,12 @@ export function estadoEfectivo(sim: {
   tipo_plan: string | null;
   fecha_entrega: string | null;
   duracion_meses: number | null;
+  fecha_activacion?: string | null;
 }): EstadoSim | null {
   if (sim.estado_actual !== "Activa" || sim.tipo_plan !== "Prepago" || !sim.fecha_entrega) {
     return sim.estado_actual;
   }
-  const vencimiento = new Date(`${sim.fecha_entrega}T00:00:00`);
+  const vencimiento = new Date(`${sim.fecha_activacion ?? sim.fecha_entrega}T00:00:00`);
   vencimiento.setMonth(vencimiento.getMonth() + (sim.duracion_meses ?? 12));
   return vencimiento.getTime() < Date.now() ? "Vencida" : sim.estado_actual;
 }

@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 
 async function requierePagos() {
   const { userId, profile } = await getCurrentProfile();
-  if (!tieneModulo(profile, "pagos")) {
+  if (!tieneModulo(profile, "pagos") && !tieneModulo(profile, "prepago")) {
     throw new Error("No tienes acceso al módulo de Pagos adelantados.");
   }
   return { userId, profile };

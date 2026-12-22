@@ -38,7 +38,7 @@ export async function traerInventarioCompleto(supabase: Awaited<ReturnType<typeo
  * ejecuta en CADA navegación) para no tener que traer el inventario
  * completo una y otra vez solo para contar alertas.
  */
-export type SimParaAlertas = Pick<SimCurrentView, "id" | "tipo_plan" | "estado_actual" | "fecha_entrega" | "duracion_meses">;
+export type SimParaAlertas = Pick<SimCurrentView, "id" | "tipo_plan" | "estado_actual" | "fecha_entrega" | "duracion_meses" | "fecha_activacion">;
 
 export async function traerSimsPrepagoActivas(
   supabase: Awaited<ReturnType<typeof createClient>>
@@ -53,7 +53,7 @@ export async function traerSimsPrepagoActivas(
   while (true) {
     const { data } = await supabase
       .from("sim_current_view")
-      .select("id, tipo_plan, estado_actual, fecha_entrega, duracion_meses")
+      .select("id, tipo_plan, estado_actual, fecha_entrega, duracion_meses, fecha_activacion")
       .eq("estado_actual", "Activa")
       .eq("tipo_plan", "Prepago")
       .range(desde, desde + PAGINA - 1);

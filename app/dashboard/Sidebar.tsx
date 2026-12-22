@@ -15,6 +15,7 @@ const NAV_ITEMS: { key: ModuloKey; href: string; label: string; icon: () => Reac
   { key: "clientes", href: "/dashboard/clientes", label: "Clientes", icon: ClientesIcon },
   { key: "pedidos", href: "/dashboard/pedidos", label: "Pedidos", icon: PedidosIcon },
   { key: "pagos", href: "/dashboard/pagos", label: "Pagos adelantados", icon: PagosIcon },
+  { key: "prepago", href: "/dashboard/prepago", label: "Prepago", icon: PrepagoIcon },
   { key: "chat", href: "/dashboard/chat", label: "Chat", icon: ChatIcon },
   { key: "reportes", href: "/dashboard/reportes", label: "Reportes", icon: ReportesIcon },
 ];
@@ -271,6 +272,15 @@ function PagosIcon() {
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
       <path d="M4 2.5h10v13l-2-1.3-1.6 1.3-1.6-1.3-1.6 1.3-1.6-1.3-1.6 1.3v-13Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
       <path d="M6.2 6h5.6M6.2 8.5h5.6M6.2 11h3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+function PrepagoIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <rect x="2.5" y="4" width="13" height="10" rx="1.8" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M2.5 7.5h13" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M5 11.5h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   );
 }

@@ -12,6 +12,7 @@ export const MODULOS = [
   { key: "clientes", label: "Clientes" },
   { key: "pedidos", label: "Pedidos" },
   { key: "pagos", label: "Pagos adelantados" },
+  { key: "prepago", label: "Prepago (entregas, pagos y vencimientos)" },
   { key: "chat", label: "Chat" },
   { key: "reportes", label: "Reportes" },
 ] as const;

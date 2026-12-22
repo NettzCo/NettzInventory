@@ -27,6 +27,7 @@ export interface EntregaInput {
   duracion_meses: string; // "" cuando no aplica (Postpago)
   precio_cliente: string;
   fecha_entrega: string;
+  ciudad?: string; // ciudad donde se entrega (opcional; sirve para reportes de Prepago)
   comercial_id: string;
   broker_id: string;
   sims: SimRowInput[];
@@ -164,6 +165,13 @@ export async function crearEntrega(input: EntregaInput) {
       comercial_id: input.comercial_id,
       broker_id: input.broker_id || null,
       fecha_entrega: fechaEntregaFinal,
+      ciudad: input.ciudad?.trim() || null,
+      // Solo si la SIM ya se entrega como "Activa" con fecha conocida se
+      // guarda como activación real; si no, queda sin registrar (el plazo
+      // se estima desde el pago o la entrega — ver módulo Prepago).
+      ...(sim.estado_entrega === "Activa" && sim.fecha_activacion
+        ? { fecha_activacion: sim.fecha_activacion, activacion_fuente: "manual" as const }
+        : {}),
       created_by: userId,
       bulk_operation_id: operacionId,
     });

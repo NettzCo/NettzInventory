@@ -225,6 +225,10 @@ export interface SimCurrentView {
   broker_nombre: string | null;
   fecha_entrega: string | null;
   cliente_desde: string | null;
+  assignment_id: string | null;
+  ciudad: string | null;
+  fecha_activacion: string | null;
+  activacion_fuente: "manual" | "operador" | null;
 }
 
 // Un evento genérico para pintar la "hoja de vida" en orden cronológico
