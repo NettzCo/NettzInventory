@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     { header: "Comercial", key: "comercial", width: 20 },
     { header: "Estado actual", key: "estado_actual", width: 18 },
     { header: "Activa desde", key: "activa_desde", width: 16 },
-    { header: "Cumple 1 año", key: "aniversario", width: 16 },
+    { header: "Fecha de vencimiento", key: "aniversario", width: 16 },
     { header: "Días restantes (negativo = vencida)", key: "dias", width: 30 },
   ];
   sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };

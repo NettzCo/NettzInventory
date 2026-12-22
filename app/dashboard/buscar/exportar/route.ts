@@ -1,3 +1,4 @@
+import { traerFechasActivacion, fechaVencimientoSim } from "@/lib/activaciones";
 import { hoyColombia, formatFecha, formatFechaHora } from "@/lib/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/currentProfile";
@@ -46,21 +47,9 @@ export async function GET(request: NextRequest) {
 
   const resultados = (sims ?? []) as SimCurrentView[];
 
-  // Fecha de activación (vez más reciente que cada SIM pasó a "Activa"),
-  // en una sola consulta para todos los resultados.
-  const idsParaActivacion = resultados.map((s) => s.id).filter((id): id is string => !!id);
-  const fechaActivacionPorSim = new Map<string, string>();
-  if (idsParaActivacion.length > 0) {
-    const { data: historialActivaciones } = await supabase
-      .from("sim_status_history")
-      .select("sim_id, changed_at")
-      .in("sim_id", idsParaActivacion)
-      .eq("estado", "Activa")
-      .order("changed_at", { ascending: false });
-    for (const h of historialActivaciones ?? []) {
-      if (!fechaActivacionPorSim.has(h.sim_id)) fechaActivacionPorSim.set(h.sim_id, h.changed_at);
-    }
-  }
+  // Fecha de activación (real si está registrada; si no, la última vez que
+  // pasó a "Activa"). Ver lib/activaciones.ts.
+  const fechaActivacionPorSim = await traerFechasActivacion(supabase, resultados);
 
   if (tipo === "simple") {
     const sheet = workbook.addWorksheet("Búsqueda rápida");
@@ -74,6 +63,7 @@ export async function GET(request: NextRequest) {
       { header: "Precio", key: "precio", width: 12 },
       { header: "Fecha de entrega", key: "fecha_entrega", width: 16 },
       { header: "Fecha de activación", key: "fecha_activacion", width: 18 },
+      { header: "Fecha de vencimiento", key: "fecha_vencimiento", width: 18 },
       { header: "Estado", key: "estado", width: 20 },
       { header: "Estado desde", key: "estado_desde", width: 14 },
     ];
@@ -91,6 +81,7 @@ export async function GET(request: NextRequest) {
         precio: sim.precio_cliente ?? "",
         fecha_entrega: formatFecha(sim.fecha_entrega),
         fecha_activacion: sim.id && fechaActivacionPorSim.has(sim.id) ? formatFecha(fechaActivacionPorSim.get(sim.id)) : "",
+        fecha_vencimiento: formatFecha(fechaVencimientoSim(sim)),
         estado: sim.estado_actual ?? "",
         estado_desde: formatFecha(sim.estado_desde),
       });
@@ -202,6 +193,7 @@ export async function GET(request: NextRequest) {
       { header: "Precio", key: "precio", width: 12 },
       { header: "Fecha de entrega", key: "fecha_entrega", width: 16 },
       { header: "Fecha de activación", key: "fecha_activacion", width: 18 },
+      { header: "Fecha de vencimiento", key: "fecha_vencimiento", width: 18 },
       { header: "Estado", key: "estado", width: 20 },
     ];
     resumen.getRow(1).font = { bold: true };
@@ -216,6 +208,7 @@ export async function GET(request: NextRequest) {
         precio: sim.precio_cliente ?? "",
         fecha_entrega: formatFecha(sim.fecha_entrega),
         fecha_activacion: sim.id && fechaActivacionPorSim.has(sim.id) ? formatFecha(fechaActivacionPorSim.get(sim.id)) : "",
+        fecha_vencimiento: formatFecha(fechaVencimientoSim(sim)),
         estado: sim.estado_actual ?? "",
       });
     }

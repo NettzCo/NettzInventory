@@ -1,5 +1,6 @@
 import { hoyColombia, formatFecha } from "@/lib/ui";
 import { createClient } from "@/lib/supabase/server";
+import { traerFechasActivacion, fechaVencimientoSim } from "@/lib/activaciones";
 import { NextRequest } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -51,24 +52,9 @@ export async function GET(request: NextRequest) {
     desde += PAGINA;
   }
 
-  // Fecha de activación de cada SIM = la vez más reciente que pasó a
-  // "Activa" según su historial. Se trae en UNA sola consulta para todas
-  // las SIM del export (no una por SIM, que sería lentísimo con miles).
-  const idsSims = sims.map((s) => s.id).filter((id): id is string => !!id);
-  const fechaActivacionPorSim = new Map<string, string>();
-  if (idsSims.length > 0) {
-    const { data: historialActivaciones } = await supabase
-      .from("sim_status_history")
-      .select("sim_id, changed_at")
-      .in("sim_id", idsSims)
-      .eq("estado", "Activa")
-      .order("changed_at", { ascending: false });
-    for (const h of historialActivaciones ?? []) {
-      // Como viene ordenado de más reciente a más vieja, la primera vez
-      // que se ve cada sim_id ya es su activación más reciente.
-      if (!fechaActivacionPorSim.has(h.sim_id)) fechaActivacionPorSim.set(h.sim_id, h.changed_at);
-    }
-  }
+  // Fecha de activación de cada SIM (real si está registrada; si no, la
+  // última vez que pasó a "Activa"). Ver lib/activaciones.ts.
+  const fechaActivacionPorSim = await traerFechasActivacion(supabase, sims);
 
   // Nombres completos de comercial/broker (sim_current_view ya los trae)
   const ExcelJS = (await import("exceljs")).default;
@@ -92,6 +78,7 @@ export async function GET(request: NextRequest) {
     { header: "Broker", key: "broker", width: 20 },
     { header: "Fecha de entrega", key: "fecha_entrega", width: 16 },
     { header: "Fecha de activación", key: "fecha_activacion", width: 18 },
+    { header: "Fecha de vencimiento", key: "fecha_vencimiento", width: 18 },
     { header: "Observaciones", key: "observaciones", width: 30 },
   ];
   sheet.columns = columns;
@@ -116,6 +103,7 @@ export async function GET(request: NextRequest) {
       broker: sim.broker_nombre ?? "",
       fecha_entrega: formatFecha(sim.fecha_entrega),
       fecha_activacion: sim.id && fechaActivacionPorSim.has(sim.id) ? formatFecha(fechaActivacionPorSim.get(sim.id)) : "",
+      fecha_vencimiento: formatFecha(fechaVencimientoSim(sim)),
       observaciones: sim.observaciones ?? "",
     });
   }
