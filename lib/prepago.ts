@@ -116,6 +116,7 @@ export async function cargarPrepago(supabase: Supa): Promise<PrepagoSim[]> {
       fechaEntrega: s.fecha_entrega,
       fechaActivacion: s.fecha_activacion,
       activacionFuente: s.activacion_fuente,
+      renovaciones: s.renovaciones ?? 0,
       fechaPago: pagos?.ultimoPago ?? null,
       comprobantes: pagos ? Array.from(pagos.comprobantes) : [],
       baseFecha: base.fecha,

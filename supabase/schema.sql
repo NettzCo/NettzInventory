@@ -851,6 +851,7 @@ alter table sim_assignments add column if not exists ciudad text;
 -- vencimiento se estima (pago o entrega). Más adelante la puede llenar un
 -- operador (fuente = 'operador') sin tocar nada más.
 alter table sim_assignments add column if not exists fecha_activacion date;
+alter table sim_assignments add column if not exists renovaciones int not null default 0;
 alter table sim_assignments add column if not exists activacion_fuente text
   check (activacion_fuente in ('manual', 'operador'));
 
@@ -920,7 +921,8 @@ select
   a.id                   as assignment_id,
   a.ciudad,
   a.fecha_activacion,
-  a.activacion_fuente
+  a.activacion_fuente,
+  a.renovaciones
 from sim_cards s
 left join lateral (
   select * from sim_short_numbers

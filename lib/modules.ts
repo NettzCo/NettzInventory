@@ -11,8 +11,7 @@ export const MODULOS = [
   { key: "alertas", label: "Alertas" },
   { key: "clientes", label: "Clientes" },
   { key: "pedidos", label: "Pedidos" },
-  { key: "pagos", label: "Pagos adelantados" },
-  { key: "prepago", label: "Prepago (entregas, pagos y vencimientos)" },
+  { key: "prepago", label: "Prepago (entregas, pagos, renovaciones y vencimientos)" },
   { key: "chat", label: "Chat" },
   { key: "reportes", label: "Reportes" },
 ] as const;
@@ -23,9 +22,13 @@ export const MODULO_KEYS: ModuloKey[] = MODULOS.map((m) => m.key);
 
 /** El super administrador (rol "de sistema") siempre tiene acceso a todo,
  * sin importar la lista de módulos guardada. */
-export function tieneModulo(profile: { role_es_sistema: boolean; modulos: string[] | null }, modulo: ModuloKey): boolean {
+export function tieneModulo(profile: { role_es_sistema: boolean; modulos: string[] | null }, modulo: ModuloKey | "pagos"): boolean {
   if (profile.role_es_sistema) return true;
-  return (profile.modulos ?? []).includes(modulo);
+  const mios = profile.modulos ?? [];
+  // "Pagos adelantados" ya no es un módulo aparte: vive dentro de Prepago.
+  // Quien aún tenga la marca vieja "pagos" sigue pudiendo ver sus pagos.
+  if (modulo === "pagos") return mios.includes("prepago") || mios.includes("pagos");
+  return mios.includes(modulo);
 }
 
 export function esSuperAdmin(profile: Pick<Profile, "role_es_sistema">): boolean {

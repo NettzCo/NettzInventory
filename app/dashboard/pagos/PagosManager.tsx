@@ -37,9 +37,13 @@ function filaVacia(): FilaFormulario {
 export default function PagosManager({
   pagosIniciales,
   errorInicial,
+  soloHistorial = false,
 }: {
   pagosIniciales: PagoListado[];
   errorInicial: string | null;
+  /** Dentro de Prepago el pago se registra en su propia pestaña (con cuadre);
+   *  aquí solo se consulta el historial, los soportes y el Excel. */
+  soloHistorial?: boolean;
 }) {
   const [pagos, setPagos] = useState(pagosIniciales);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
@@ -191,7 +195,7 @@ export default function PagosManager({
           <a href={urlExportar} className="rounded-lg border px-4 py-2.5 text-sm font-medium bg-white flex items-center" style={{ borderColor: "var(--border)" }}>
             {"\u2B07"} Exportar a Excel
           </a>
-          {!mostrarFormulario && (
+          {!soloHistorial && !mostrarFormulario && (
             <button onClick={nuevoPago} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white" style={{ background: "var(--ink-900)" }}>
               + Registrar pago
             </button>
@@ -199,7 +203,7 @@ export default function PagosManager({
         </div>
       </div>
 
-      {mostrarFormulario && (
+      {!soloHistorial && mostrarFormulario && (
         <div className="rounded-xl border bg-white p-6" style={{ borderColor: "var(--border)" }}>
           {!pagoCreado ? (
             <>

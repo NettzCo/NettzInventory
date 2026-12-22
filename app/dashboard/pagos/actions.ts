@@ -188,6 +188,8 @@ export async function registrarPago(input: RegistrarPagoInput) {
           comercial_id: asignacionActual.comercial_id,
           broker_id: asignacionActual.broker_id,
           fecha_entrega: nuevaFechaEntregaStr,
+          ciudad: asignacionActual.ciudad ?? null,
+          renovaciones: (asignacionActual.renovaciones ?? 0) + 1,
           created_by: userId,
         });
         if (errorAsig) {

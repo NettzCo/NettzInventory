@@ -211,6 +211,8 @@ export async function renovarSim(simId: string, nuevaFechaEntrega: string) {
     comercial_id: asignacionActual.comercial_id,
     broker_id: asignacionActual.broker_id,
     fecha_entrega: nuevaFechaEntrega,
+    ciudad: asignacionActual.ciudad ?? null,
+    renovaciones: (asignacionActual.renovaciones ?? 0) + 1,
     created_by: userId,
   });
   if (errorInsert) return { error: errorInsert.message };

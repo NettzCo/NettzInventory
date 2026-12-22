@@ -229,6 +229,7 @@ export interface SimCurrentView {
   ciudad: string | null;
   fecha_activacion: string | null;
   activacion_fuente: "manual" | "operador" | null;
+  renovaciones: number | null;
 }
 
 // Un evento genérico para pintar la "hoja de vida" en orden cronológico

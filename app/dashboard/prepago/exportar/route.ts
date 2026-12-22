@@ -94,6 +94,7 @@ export async function GET(request: NextRequest) {
     { header: "Consumo acumulado", key: "consumo", width: 18 },
     { header: "% del plan", key: "pct", width: 12 },
     { header: "Alerta", key: "alerta", width: 16 },
+    { header: "Renovaciones", key: "renov", width: 14 },
   ];
   estiloEncabezado(d);
   for (const s of sims) {
@@ -104,11 +105,11 @@ export async function GET(request: NextRequest) {
       ofrecido: s.valorOfrecido, pagado: s.valorPagado, saldo: s.saldo, estadoPago: s.estadoPago,
       fechaPago: f(s.fechaPago), comprobantes: s.comprobantes.join(", "),
       vence: f(s.vencimiento), dias: s.diasRestantes ?? "", base: s.baseFecha ? `${f(s.baseFecha)} (${s.baseFuente})` : "",
-      consumo: s.consumo || "", pct: s.consumoPct ?? "", alerta: motivoAlerta(s, dias) ?? "",
+      consumo: s.consumo || "", pct: s.consumoPct ?? "", alerta: motivoAlerta(s, dias) ?? "", renov: s.renovaciones,
     });
   }
   for (const col of ["K", "L", "M"]) d.getColumn(col).numFmt = '"$"#,##0';
-  d.autoFilter = { from: "A1", to: "V1" };
+  d.autoFilter = { from: "A1", to: "W1" };
 
   // 3) Pagos (un renglón por SIM pagada, con su comprobante)
   const ids = new Set(sims.map((s) => s.assignmentId));

@@ -6,14 +6,17 @@ import { useRouter } from "next/navigation";
 import { PrepagoSim, cuadrarPago, motivoAlerta, resumirPorCliente } from "@/lib/prepagoCalc";
 import { formatFecha, formatMoneda, hoyColombia } from "@/lib/ui";
 import { traducirError } from "@/lib/friendlyError";
-import { subirComprobantePago } from "../pagos/actions";
-import { registrarActivaciones, registrarConsumos, registrarPagoPrepago, quitarActivacion } from "./actions";
+import { subirComprobantePago, PagoListado } from "../pagos/actions";
+import PagosManager from "../pagos/PagosManager";
+import { registrarActivaciones, registrarConsumos, registrarPagoPrepago, quitarActivacion, renovarSims } from "./actions";
 
-type Tab = "resumen" | "sims" | "pago" | "activacion" | "vencimientos";
+type Tab = "resumen" | "sims" | "pago" | "historial" | "renovar" | "activacion" | "vencimientos";
 const TABS: { key: Tab; label: string }[] = [
   { key: "resumen", label: "Resumen por cliente" },
   { key: "sims", label: "SIMs" },
   { key: "pago", label: "Registrar pago" },
+  { key: "historial", label: "Historial de pagos" },
+  { key: "renovar", label: "Renovar" },
   { key: "activacion", label: "Activación y consumo" },
   { key: "vencimientos", label: "Vencimientos" },
 ];
@@ -23,7 +26,7 @@ const inputCls = "rounded-lg border px-3 py-2 text-sm bg-white";
 const btnCls = "rounded-lg px-4 py-2 text-sm font-medium cursor-pointer disabled:opacity-50";
 const btnPrimario = { background: "var(--ink-900)", color: "white" } as const;
 
-export default function PrepagoManager({ sims }: { sims: PrepagoSim[] }) {
+export default function PrepagoManager({ sims, pagos, errorPagos }: { sims: PrepagoSim[]; pagos: PagoListado[]; errorPagos: string | null }) {
   const [tab, setTab] = useState<Tab>("resumen");
   const [cliente, setCliente] = useState("");
   const [ciudad, setCiudad] = useState("");
@@ -141,6 +144,8 @@ export default function PrepagoManager({ sims }: { sims: PrepagoSim[] }) {
       {tab === "resumen" && <Resumen sims={filtradas} umbral={umbral} onElegirCliente={(c) => { setCliente(c); setTab("sims"); }} />}
       {tab === "sims" && <TablaSims sims={filtradas} umbral={umbral} />}
       {tab === "pago" && <RegistrarPago sims={sims} clienteInicial={cliente} />}
+      {tab === "historial" && <PagosManager pagosIniciales={pagos} errorInicial={errorPagos} soloHistorial />}
+      {tab === "renovar" && <Renovar sims={sims} clienteInicial={cliente} umbral={umbral} />}
       {tab === "activacion" && <ActivacionConsumo sims={sims} clienteInicial={cliente} />}
       {tab === "vencimientos" && <Vencimientos sims={filtradas} umbral={umbral} setUmbral={setUmbral} />}
     </div>
@@ -236,7 +241,7 @@ function TablaSims({ sims, umbral }: { sims: PrepagoSim[]; umbral: number }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs" style={{ color: "var(--text-secondary)" }}>
-                {["ICC", "Corto", "Cliente", "Ciudad", "Entrega", "Activación", "Valor", "Pagado", "Pago", "Último pago", "Vence", "Consumo", "Alerta"].map((h) => <th key={h} className="px-3 py-2 whitespace-nowrap">{h}</th>)}
+                {["ICC", "Corto", "Cliente", "Ciudad", "Entrega", "Activación", "Renov.", "Valor", "Pagado", "Pago", "Último pago", "Vence", "Consumo", "Alerta"].map((h) => <th key={h} className="px-3 py-2 whitespace-nowrap">{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -258,6 +263,7 @@ function TablaSims({ sims, umbral }: { sims: PrepagoSim[]; umbral: number }) {
                         </span>
                       ) : "Sin registrar"}
                     </td>
+                    <td className="px-3 py-2">{s.renovaciones || "—"}</td>
                     <td className="px-3 py-2">{formatMoneda(s.valorOfrecido)}</td>
                     <td className="px-3 py-2">{formatMoneda(s.valorPagado)}</td>
                     <td className="px-3 py-2"><Etiqueta texto={s.estadoPago} tono={tonoPago(s.estadoPago)} /></td>
@@ -424,6 +430,146 @@ function RegistrarPago({ sims, clienteInicial }: { sims: PrepagoSim[]; clienteIn
             {archivosMsg && <p className="mt-1 text-xs">{archivosMsg}</p>}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ RENOVAR ------------------------------ */
+
+function Renovar({ sims, clienteInicial, umbral }: { sims: PrepagoSim[]; clienteInicial: string; umbral: number }) {
+  const router = useRouter();
+  const [cliente, setCliente] = useState(clienteInicial);
+  const [texto, setTexto] = useState("");
+  const [fechaInicio, setFechaInicio] = useState(hoyColombia());
+  const [duracion, setDuracion] = useState("12");
+  const [valorGeneral, setValorGeneral] = useState("");
+  const [conPago, setConPago] = useState(false);
+  const [fechaPago, setFechaPago] = useState(hoyColombia());
+  const [valorRecibido, setValorRecibido] = useState("");
+  const [nota, setNota] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pend, start] = useTransition();
+
+  const clientes = useMemo(() => Array.from(new Set(sims.map((s) => s.cliente))).sort((a, b) => a.localeCompare(b, "es")), [sims]);
+  const porIcc = useMemo(() => new Map(sims.map((s) => [s.icc, s])), [sims]);
+
+  // Cada línea: "ICC" o "ICC;valor propio de esta SIM"
+  const lineas = useMemo(
+    () =>
+      texto.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+        const [icc, v] = l.split(/[;,\t]+/);
+        const valor = v !== undefined && v.trim() !== "" ? Number(v.replace(/[^\d.]/g, "")) : undefined;
+        return { icc: (icc ?? "").trim(), valor };
+      }),
+    [texto]
+  );
+  const reconocidas = lineas.filter((l) => porIcc.has(l.icc));
+  const desconocidas = lineas.filter((l) => !porIcc.has(l.icc));
+  const general = valorGeneral ? Number(valorGeneral.replace(/[^\d.]/g, "")) : undefined;
+  const esperado = reconocidas.reduce((a, l) => a + (l.valor ?? general ?? porIcc.get(l.icc)!.valorOfrecido), 0);
+  const recibido = Number(valorRecibido.replace(/[^\d.]/g, "")) || 0;
+  const cuadre = conPago && recibido > 0 ? cuadrarPago(esperado, recibido) : null;
+  const clientesDeLista = new Set(reconocidas.map((l) => porIcc.get(l.icc)!.cliente));
+
+  function traer(modo: "vencen" | "todas") {
+    const base = sims.filter((s) => s.cliente === cliente && s.estado !== "Desactivada");
+    const lista = modo === "todas" ? base : base.filter((s) => motivoAlerta(s, umbral));
+    setTexto(lista.map((s) => s.icc).join("\n"));
+  }
+
+  function renovar() {
+    setMsg(null);
+    if (!confirm(`¿Renovar ${reconocidas.length} SIM por ${duracion} meses desde ${formatFecha(fechaInicio)}?`)) return;
+    start(async () => {
+      const r = await renovarSims({
+        lineas: reconocidas,
+        fechaInicio,
+        duracionMeses: Number(duracion),
+        valorGeneral: general,
+        pago: conPago && recibido > 0 ? { fechaPago, valorRecibido: recibido, nota } : undefined,
+      });
+      if (!("renovadas" in r)) { setMsg(traducirError(r.error ?? "No se pudo renovar.")); return; }
+      {
+        const partes = [`Renovadas ${r.renovadas} SIM.`];
+        const errs = r.errores ?? [];
+        if (errs.length) partes.push(`Con problema: ${errs.join(" | ")}`);
+        const pg = r.pago;
+        if (pg && pg.cuadre) partes.push(`Pago ${pg.numeroComprobante}: ${pg.cuadre.tipo === "Completo" ? "completo" : pg.cuadre.tipo === "Falta" ? `faltaron ${formatMoneda(pg.cuadre.diferencia)}` : `sobraron ${formatMoneda(pg.cuadre.diferencia)}`}.`);
+        if (r.errorPago) partes.push(`La renovación quedó, pero el pago no se registró: ${traducirError(r.errorPago)}`);
+        setMsg(partes.join(" "));
+        setTexto("");
+        setValorRecibido("");
+        router.refresh();
+      }
+    });
+  }
+
+  return (
+    <div className="grid lg:grid-cols-3 gap-6">
+      <div className="lg:col-span-2">
+        <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
+          Renovar cierra el ciclo actual de la SIM y abre uno nuevo con el mismo cliente y plan: el año vuelve a contar desde la fecha de inicio, el valor y los pagos arrancan nuevos y el consumo vuelve a cero. Sirve para una SIM o para muchas.
+        </p>
+        <div className="flex flex-wrap gap-2 mb-2">
+          <select className={`${inputCls} flex-1 min-w-48`} style={{ borderColor: "var(--border)" }} value={cliente} onChange={(e) => setCliente(e.target.value)}>
+            <option value="">Cliente (para traer sus SIM)…</option>
+            {clientes.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <button className={`${btnCls} border bg-white`} style={{ borderColor: "var(--border)" }} disabled={!cliente} onClick={() => traer("vencen")}>Traer las que vencen ({umbral} días)</button>
+          <button className={`${btnCls} border bg-white`} style={{ borderColor: "var(--border)" }} disabled={!cliente} onClick={() => traer("todas")}>Traer todas</button>
+        </div>
+        <textarea
+          className={`${inputCls} w-full h-40 font-mono text-xs`}
+          style={{ borderColor: "var(--border)" }}
+          placeholder={"Un ICC por línea. Si una SIM tiene un valor distinto: ICC;valor"}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+        />
+        <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+          {reconocidas.length} reconocidas
+          {desconocidas.length > 0 && <span style={{ color: "#b3261e" }}> · {desconocidas.length} no están en Prepago: {desconocidas.slice(0, 5).map((d) => d.icc).join(", ")}{desconocidas.length > 5 ? "…" : ""}</span>}
+          {clientesDeLista.size > 1 && <span> · de {clientesDeLista.size} clientes distintos</span>}
+        </p>
+      </div>
+
+      <div className="rounded-xl border bg-white p-4 h-fit" style={{ borderColor: "var(--border)" }}>
+        <h3 className="font-display font-semibold mb-3">Nueva vigencia</h3>
+        <label className="text-xs flex flex-col gap-1 mb-3">Empieza el
+          <input type="date" className={inputCls} style={{ borderColor: "var(--border)" }} value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} />
+        </label>
+        <label className="text-xs flex flex-col gap-1 mb-3">Duración (meses)
+          <input type="number" min={1} max={60} className={inputCls} style={{ borderColor: "var(--border)" }} value={duracion} onChange={(e) => setDuracion(e.target.value)} />
+        </label>
+        <label className="text-xs flex flex-col gap-1 mb-3">Valor por SIM (opcional)
+          <input inputMode="numeric" className={inputCls} style={{ borderColor: "var(--border)" }} value={valorGeneral} onChange={(e) => setValorGeneral(e.target.value)} placeholder="Vacío = mantener el valor anterior" />
+        </label>
+        <label className="text-sm flex items-center gap-2 mb-3"><input type="checkbox" checked={conPago} onChange={(e) => setConPago(e.target.checked)} /> El cliente paga al renovar</label>
+        {conPago && (
+          <div className="rounded-lg p-3 mb-3 text-sm" style={{ background: "var(--bg)" }}>
+            <label className="text-xs flex flex-col gap-1 mb-2">Fecha del pago
+              <input type="date" className={inputCls} style={{ borderColor: "var(--border)" }} max={hoyColombia()} value={fechaPago} onChange={(e) => setFechaPago(e.target.value)} />
+            </label>
+            <label className="text-xs flex flex-col gap-1 mb-2">Valor recibido (COP)
+              <input inputMode="numeric" className={inputCls} style={{ borderColor: "var(--border)" }} value={valorRecibido} onChange={(e) => setValorRecibido(e.target.value)} />
+            </label>
+            <label className="text-xs flex flex-col gap-1 mb-2">Nota (opcional)
+              <input className={inputCls} style={{ borderColor: "var(--border)" }} value={nota} onChange={(e) => setNota(e.target.value)} />
+            </label>
+            <div className="flex justify-between"><span>Esperado</span><b>{formatMoneda(esperado)}</b></div>
+            <div className="flex justify-between"><span>Recibido</span><b>{formatMoneda(recibido)}</b></div>
+            {cuadre && (
+              <p className="mt-1 font-medium" style={{ color: cuadre.tipo === "Completo" ? "#1f7a45" : cuadre.tipo === "Falta" ? "#b3261e" : "#9a6a00" }}>
+                {cuadre.tipo === "Completo" ? "✓ Pago completo" : cuadre.tipo === "Falta" ? `Falta ${formatMoneda(cuadre.diferencia)}` : `Sobra ${formatMoneda(cuadre.diferencia)}`}
+              </p>
+            )}
+            {clientesDeLista.size > 1 && <p className="text-xs mt-1" style={{ color: "#b3261e" }}>Para registrar el pago aquí, las SIM deben ser de un solo cliente.</p>}
+          </div>
+        )}
+        <button className={`${btnCls} w-full`} style={btnPrimario} disabled={pend || reconocidas.length === 0 || (conPago && clientesDeLista.size > 1)} onClick={renovar}>
+          {pend ? "Renovando…" : `Renovar ${reconocidas.length} SIM`}
+        </button>
+        {msg && <p className="text-sm mt-3">{msg}</p>}
       </div>
     </div>
   );

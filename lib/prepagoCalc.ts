@@ -25,6 +25,7 @@ export interface PrepagoSim {
   fechaEntrega: string | null;
   fechaActivacion: string | null;
   activacionFuente: "manual" | "operador" | null;
+  renovaciones: number;
   fechaPago: string | null; // último pago aplicado a esta SIM
   comprobantes: string[];
   baseFecha: string | null;

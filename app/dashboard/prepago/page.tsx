@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { tieneModulo } from "@/lib/modules";
 import { cargarPrepago } from "@/lib/prepago";
+import { listarPagos } from "../pagos/actions";
 import PrepagoManager from "./PrepagoManager";
 
 export default async function PrepagoPage() {
@@ -18,6 +19,8 @@ export default async function PrepagoPage() {
     error = e instanceof Error ? e.message : "No se pudo cargar el flujo Prepago.";
   }
 
+  const pagos = await listarPagos();
+
   return (
     <main className="p-8">
       <h1 className="font-display text-2xl font-semibold mb-1">Prepago</h1>
@@ -32,7 +35,7 @@ export default async function PrepagoPage() {
             : error}
         </div>
       ) : (
-        <PrepagoManager sims={sims} />
+        <PrepagoManager sims={sims} pagos={"error" in pagos ? [] : pagos} errorPagos={"error" in pagos ? pagos.error : null} />
       )}
     </main>
   );
