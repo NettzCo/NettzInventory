@@ -36,15 +36,19 @@ export default function NuevaEntregaForm({
   proveedores,
   apns,
   clientes,
+  precarga,
 }: {
+  precarga?: { iccs: string[]; antigua: boolean; cliente: string };
   comerciales: UsuarioOpcion[];
   brokers: UsuarioOpcion[];
   proveedores: OpcionNombre[];
   apns: OpcionNombre[];
   clientes: ClienteOpcion[];
 }) {
-  const [sims, setSims] = useState<SimRowInput[]>([nuevaFila()]);
-  const [clienteNombre, setClienteNombre] = useState("");
+  const [sims, setSims] = useState<SimRowInput[]>(() =>
+    precarga && precarga.iccs.length > 0 ? precarga.iccs.map((icc) => ({ ...nuevaFila(), icc })) : [nuevaFila()]
+  );
+  const [clienteNombre, setClienteNombre] = useState(precarga?.cliente ?? "");
   const [planUnidad, setPlanUnidad] = useState("Gigas");
   const [planCantidad, setPlanCantidad] = useState("");
   const [tipoPlan, setTipoPlan] = useState("Prepago");
@@ -54,7 +58,7 @@ export default function NuevaEntregaForm({
   const [fechaEntrega, setFechaEntrega] = useState(() => hoyColombia());
   const [ciudad, setCiudad] = useState("");
   const [observacionGeneral, setObservacionGeneral] = useState("");
-  const [esAntigua, setEsAntigua] = useState(false);
+  const [esAntigua, setEsAntigua] = useState(precarga?.antigua ?? false);
   const [comercialId, setComercialId] = useState("");
   const [brokerId, setBrokerId] = useState("");
 

@@ -15,7 +15,12 @@ import InventarioTabs from "../InventarioTabs";
 // el máximo real es 60s aunque se pida más).
 export const maxDuration = 300;
 
-export default async function NuevaEntregaPage() {
+export default async function NuevaEntregaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ iccs?: string; origen?: string; cliente?: string }>;
+}) {
+  const { iccs, origen, cliente } = await searchParams;
   const { userId, profile } = await getCurrentProfile();
   if (!tieneModulo(profile, "inventario")) {
     redirect("/dashboard");
@@ -84,6 +89,15 @@ export default async function NuevaEntregaPage() {
         proveedores={proveedores ?? []}
         apns={apns ?? []}
         clientes={clientes ?? []}
+        precarga={
+          iccs
+            ? {
+                iccs: iccs.split(/[\s,;]+/).map((i) => i.trim()).filter(Boolean).slice(0, 500),
+                antigua: origen === "antigua",
+                cliente: cliente ?? "",
+              }
+            : undefined
+        }
       />
 
       <div className="mt-8">

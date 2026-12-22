@@ -39,7 +39,7 @@ export default function LoginPage() {
             {BRAND.footer}
           </p>
           <p className="text-xs" style={{ color: "var(--ink-100)", opacity: 0.4 }}>
-            {BRAND.productName} · v{BRAND.productVersion} · Creado por {BRAND.creator}, {BRAND.location}
+            {BRAND.productName} · v{BRAND.productVersion} · Desarrollado por {BRAND.creator} · {BRAND.location}
           </p>
         </div>
       </div>

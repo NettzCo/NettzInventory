@@ -451,6 +451,37 @@ function RegistrarPago({ sims, clienteInicial }: { sims: PrepagoSim[]; clienteIn
   );
 }
 
+/** Cuando pegan ICC que no existen en la plataforma: se avisa y se ofrece
+ *  registrarlos, preguntando si son SIM antiguas del cliente (renovación)
+ *  o SIM nuevas (entrega). */
+function IccNoRegistrados({ iccs, cliente }: { iccs: string[]; cliente?: string }) {
+  if (iccs.length === 0) return null;
+  const q = new URLSearchParams({ iccs: iccs.join(","), ...(cliente ? { cliente } : {}) });
+  return (
+    <div className="rounded-lg border p-3 mt-2 text-sm" style={{ borderColor: "#e0b4b0", background: "#fdf3f2" }}>
+      <p className="font-medium" style={{ color: "#b3261e" }}>
+        {iccs.length === 1 ? "Este ICC no está registrado en la plataforma" : `${iccs.length} ICC no están registrados en la plataforma`}
+      </p>
+      <p className="text-xs my-1 font-mono break-all" style={{ color: "var(--text-secondary)" }}>
+        {iccs.slice(0, 6).join(", ")}{iccs.length > 6 ? ` y ${iccs.length - 6} más` : ""}
+      </p>
+      <p className="text-xs mb-2">¿Qué son? Primero hay que registrarlos:</p>
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/dashboard/nueva?${q.toString()}&origen=antigua`} className={`${btnCls} border bg-white`} style={{ borderColor: "var(--border)" }}>
+          Ya los tenía el cliente y los renueva
+        </Link>
+        <Link href={`/dashboard/nueva?${q.toString()}&origen=nueva`} className={`${btnCls} border bg-white`} style={{ borderColor: "var(--border)" }}>
+          Son SIM nuevas (entrega)
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function iccsDeTexto(texto: string): string[] {
+  return Array.from(new Set(texto.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean)));
+}
+
 /* ------------------------------ RENOVAR ------------------------------ */
 
 function Renovar({ sims, clienteInicial, umbral }: { sims: PrepagoSim[]; clienteInicial: string; umbral: number }) {
@@ -552,9 +583,9 @@ function Renovar({ sims, clienteInicial, umbral }: { sims: PrepagoSim[]; cliente
         />
         <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
           {reconocidas.length} reconocidas
-          {desconocidas.length > 0 && <span style={{ color: "#b3261e" }}> · {desconocidas.length} no están en Prepago: {desconocidas.slice(0, 5).map((d) => d.icc).join(", ")}{desconocidas.length > 5 ? "…" : ""}</span>}
           {clientesDeLista.size > 1 && <span> · de {clientesDeLista.size} clientes distintos</span>}
         </p>
+        <IccNoRegistrados iccs={desconocidas.map((d) => d.icc)} cliente={cliente} />
       </div>
 
       <div className="rounded-xl border bg-white p-4 h-fit" style={{ borderColor: "var(--border)" }}>
@@ -619,6 +650,8 @@ function ActivacionConsumo({ sims, clienteInicial }: { sims: PrepagoSim[]; clien
   const [pendC, startC] = useTransition();
 
   const clientes = useMemo(() => Array.from(new Set(sims.map((s) => s.cliente))).sort((a, b) => a.localeCompare(b, "es")), [sims]);
+  const iccConocidos = useMemo(() => new Set(sims.map((s) => s.icc)), [sims]);
+  const iccSinRegistrar = useMemo(() => iccsDeTexto(iccs).filter((i) => !iccConocidos.has(i)), [iccs, iccConocidos]);
 
   function cargarSinActivar() {
     setIccs(sims.filter((s) => s.cliente === cliente && !s.fechaActivacion).map((s) => s.icc).join("\n"));
@@ -669,13 +702,15 @@ function ActivacionConsumo({ sims, clienteInicial }: { sims: PrepagoSim[]; clien
           <button className={`${btnCls} border bg-white`} style={{ borderColor: "var(--border)" }} disabled={!cliente} onClick={cargarSinActivar}>Traer sin activar</button>
         </div>
         <textarea className={`${inputCls} w-full h-32 font-mono text-xs mb-2`} style={{ borderColor: "var(--border)" }} placeholder="Un ICC por línea" value={iccs} onChange={(e) => setIccs(e.target.value)} />
+        <IccNoRegistrados iccs={iccSinRegistrar} cliente={cliente} />
+        <div className="mb-2" />
         <div className="flex flex-wrap items-center gap-3 mb-3">
           <label className="text-xs flex items-center gap-2">Fecha de activación
             <input type="date" className={inputCls} style={{ borderColor: "var(--border)" }} max={hoyColombia()} value={fecha} onChange={(e) => setFecha(e.target.value)} />
           </label>
           <label className="text-xs flex items-center gap-2"><input type="checkbox" checked={marcarActiva} onChange={(e) => setMarcarActiva(e.target.checked)} /> También pasarlas a estado «Activa»</label>
         </div>
-        <button className={btnCls} style={btnPrimario} disabled={pendA || !iccs.trim()} onClick={guardarActivaciones}>{pendA ? "Guardando…" : "Guardar activación"}</button>
+        <button className={btnCls} style={btnPrimario} disabled={pendA || iccsDeTexto(iccs).every((i) => !iccConocidos.has(i))} onClick={guardarActivaciones}>{pendA ? "Guardando…" : "Guardar activación"}</button>
         {msgA && <p className="text-sm mt-2">{msgA}</p>}
       </div>
 

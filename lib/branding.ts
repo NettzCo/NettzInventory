@@ -25,6 +25,6 @@ export const BRAND = {
   // la plataforma — esto identifica el software en sí).
   productName: "Nettz Inventory",
   productVersion: "1.0",
-  creator: "Mario Diaz",
+  creator: "Nettz Colombia SAS, NETTZ",
   location: "Bogotá, Colombia",
 };

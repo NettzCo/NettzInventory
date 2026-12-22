@@ -1,6 +1,6 @@
 # Nettz · Inventario de SIM cards
 
-**Software:** Nettz Inventory · **Versión:** 1.0 · **Creador:** Mario Diaz · **Bogotá, Colombia**
+**Software:** Nettz Inventory · **Versión:** 1.0 · **Desarrollado por:** Nettz Colombia SAS, NETTZ · **Bogotá, Colombia**
 
 Plataforma para gestionar el inventario de SIM cards: entregas, estados,
 números cortos y clientes, con hoja de vida completa (historial permanente)
